@@ -109,6 +109,8 @@ game's name for the cheat where its text has one that plainly matches, else `nul
 two trackers (5 challenges and all of them), which the save can't tell apart; `unmatched` is the 23 trackers that held
 no progress in any save checked, with the 23 cheats they are between them.
 
+The optional `awards` list contains the 54 known local award records with hex `id`, inferred trophy `name`, `condition`, and `done`. Submit `completion.awards.ids` through preview and patch to complete selected records. PSN trophy status is outside the save. Unknown record layouts are reported in `errors.awards`.
+
 ## GET /api/world?file=…
 
 The time of day (`clock`), `health` and `healthMax` (250, the game's overpowered maximum), and the armour of both

@@ -652,7 +652,7 @@
 
   function panel(s) {
     if (!SECTIONS.some(([id]) => id === S.tab) || S.tab === 'overview') return panelOverview(s);
-    if (S.tab === 'trophies') return panelTrophies();
+    if (S.tab === 'trophies') return panelTrophies() + awardRecords(s);
     if (S.tab === 'money') return panelMoney(s);
     const d = S.detail[s.file];
     if (!d) return loading('Reading this save…');
@@ -774,7 +774,7 @@
     return [p.cheats === 'all' ? !all : (p.cheats || []).length > 0, !!p.story_flag && !(known && C.storyFlag?.set)];
   }
   // Completion picks as changes: one per part, and the cheats up to two (unlocking them, using them before the ending)
-  const compCount = (c, file) => partCount(c) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
+  const compCount = (c, file) => partCount(c) + (c?.awards?.ids?.length || 0) + cheatPick(c?.cheats, S.comp[file]?.cheats).filter(Boolean).length;
   // what the checklist preview works with: the cheats change no 100% line, so they're left out of it
   const checklistPicks = c => Object.fromEntries(Object.entries(c || {}).filter(([k]) => k !== 'cheats'));
   // World edits: each key is one change, except a character's object ({meter, skills, profile, vest}), where each counts,
@@ -1198,7 +1198,7 @@
   // Clear picks: the checklist's picks; the cheats pick has its own Undo
   async function clearPicks(file) {
     const d = draftOf(file), cheats = d.completion?.cheats;
-    d.completion = cheats ? {cheats} : {};
+    d.completion = {...(cheats ? {cheats} : {}), ...(d.completion.awards ? {awards: d.completion.awards} : {})};
     await setStunts(file, []);
   }
 
@@ -1802,6 +1802,27 @@
       </div>`;
   }
 
+  function awardRecords(s) {
+    const data = S.comp[s.file];
+    if (!data) return '<div class="empty">Reading this save…</div>';
+    if (!data.awards) return '<div class="callout">The award records could not be read for this slot. <button class="btn small" data-act="reload">Try again</button></div>';
+    const selected = new Set(draftOf(s.file).completion.awards?.ids || []);
+    const done = data.awards.filter(row => row.done).length;
+    const rows = data.awards.map(row => {
+      const pending = selected.has(row.id);
+      const control = row.done ? '<span>Complete in save</span>'
+        : `<button class="btn small" data-act="award-pick" data-value="${esc(row.id)}" aria-pressed="${pending}">${pending ? 'Undo' : 'Mark complete'}</button>`;
+      return `<tr><td><strong data-no-i18n>${esc(row.name)}</strong><br><small>${esc(T(row.condition))}</small></td><td>${control}<br><small data-no-i18n>0x${esc(row.id)}</small></td></tr>`;
+    }).join('');
+    return `<div class="section-head"><h3>Award records</h3></div>
+      <p>These buttons edit the award records in this story save. Trophy names follow the published list order. Whether the game awards PSN trophies after loading an edited record is untested.</p>
+      <p><strong data-no-i18n>Vice Got a Price!</strong> · <span>Platinum is awarded for earning the other 54 trophies.</span></p>
+      <p><span>Complete in save</span> <strong>${done} / ${data.awards.length}</strong> · <span>Pending</span> <strong>${selected.size}</strong></p>
+      <div class="row"><button class="btn small" data-act="award-all" ${done + selected.size >= data.awards.length ? 'disabled' : ''}>Fill all award records</button>
+      ${selected.size ? '<button class="btn small" data-act="award-clear">Clear award selection</button>' : ''}</div>
+      <table class="raw"><thead><tr><th>Trophy</th><th>Save record</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
   // ---- after the edit view renders: load what it needs
   async function afterEdit() {
     const s = slotOf(S.slot);
@@ -1838,7 +1859,7 @@
       try { S.world[file] = await api('/api/world?file=' + encodeURIComponent(file)); } catch (e) { S.world[file] = {failed: e.code || 'request_failed'}; }
       S.mainKey = ''; renderMain(); return;
     }
-    if (S.tab === 'completion' && !S.comp[file]) {
+    if (['completion', 'trophies'].includes(S.tab) && !S.comp[file]) {
       try { S.comp[file] = await api('/api/completion?file=' + encodeURIComponent(file)); } catch (e) { S.comp[file] = {failed: e.code || 'request_failed'}; }
       S.mainKey = ''; renderMain(); return;
     }
@@ -1850,7 +1871,8 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length;
+    n.trophies = d.completion.awards?.ids?.length || 0;
+    n.completion = compCount(d.completion, S.slot) - n.trophies; n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length;
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
   }
@@ -2313,7 +2335,7 @@
       }),
       w.relationship != null && {label: 'Relationship', value: P?.relationship?.value ?? '', newValue: w.relationship}].filter(Boolean);
     const cp = d.completion || {};
-    const compList = [cp.compendium && {label: 'Compendium: ' + cp.compendium.groups.join(' and '), value: '', newValue: 'discovered'},
+    const compList = [cp.awards && {label: T('Award records'), value: '', newValue: cp.awards.ids.length}, cp.compendium && {label: 'Compendium: ' + cp.compendium.groups.join(' and '), value: '', newValue: 'discovered'},
       cp.discovery && {label: 'Map: every shop and place', value: '', newValue: 'discovered'},
       cp.challenges && {label: 'Challenges: ' + (cp.challenges.categories === 'all' ? 'every category' : cp.challenges.categories.join(', ')), value: '', newValue: 'completed'},
       cp.gyms && {label: 'Gym memberships: ' + (cp.gyms.gyms === 'all' ? 'all' : cp.gyms.gyms.length), value: '', newValue: 'owned'},
@@ -2567,6 +2589,19 @@
       const face = input && $(`[data-face="${input.dataset.key}"]`), from = face ? Number(face.textContent.replace(/[^0-9]/g, '')) : null;
       if (input) { input.value = b.dataset.to; onEdit(input); }
       if (face && from != null) roll(face, from, Number(b.dataset.to));   // Max: the balance rolls up on the card
+      return;
+    }
+    if (['award-pick', 'award-all', 'award-clear'].includes(a)) {
+      const rows = S.comp[S.slot]?.awards;
+      if (!rows) return;
+      const d = draftOf(S.slot).completion, ids = new Set(d.awards?.ids || []);
+      if (a === 'award-clear') ids.clear();
+      else if (a === 'award-all') rows.filter(r => !r.done).forEach(r => ids.add(r.id));
+      else if (ids.has(b.dataset.value)) ids.delete(b.dataset.value);
+      else if (rows.some(r => r.id === b.dataset.value && !r.done)) ids.add(b.dataset.value);
+      if (ids.size) d.awards = {ids: [...ids].sort()};
+      else delete d.awards;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
     if (a === 'line-pick') {
