@@ -88,6 +88,7 @@
     save_layout_changed: 'The save layout is different from what this editor knows. Download again. If it still fails, the editor needs an update.',
     save_verify_failed: 'A value in the save didn’t match what was expected. Download again and redo the edit.',
     save_vehicle_layout: 'This save’s vehicle records don’t look the way Save Garage expects, so vehicles are left alone.',
+    save_vehicle_names_full: 'All 16 delivery nicknames are in use. Remove a named vehicle before adding another.',
     save_vehicle_limit: 'Your street vehicle pool is full (maximum 40 vehicles). Remove a vehicle in the game before adding more.',
     save_unknown_vehicle: 'That vehicle model isn’t in the built-in stock catalog.',
     save_stale_item: 'Some values changed since this page loaded them. Reload the page and redo the edit.',
