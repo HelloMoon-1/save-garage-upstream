@@ -31,16 +31,7 @@ class GarageTest(unittest.TestCase):
         with self.assertRaises(garage.fl.FeatureError):
             garage.apply(updated, {'edits': [change]})
 
-    def test_special_models_reserve_distinct_passenger_car_items(self):
-        models = garage.vehicledata
+    def test_aircraft_and_military_use_borrowed_registrations(self):
         for model in ('lazer', 'rhino', 'shamal'):
-            self.assertTrue(garage.uses_car_registration(models.MODEL_BY_ID[model]))
-        sedans = {build[2] for mh, build in models.STOCK_BUILDS.items()
-                  if models.MODELS[mh][2] == 'Sedan' and build[4]}
-        occupied = set()
-        for _ in range(len(sedans)):
-            before = occupied.copy()
-            item = garage.car_registration(occupied)
-            self.assertIn(item, sedans - before)
-        with self.assertRaises(garage.fl.FeatureError):
-            garage.car_registration(occupied)
+            self.assertTrue(garage.uses_bike_registration(garage.vehicledata.MODEL_BY_ID[model]))
+        self.assertFalse(garage.uses_bike_registration(garage.vehicledata.MODEL_BY_ID['carbonrs']))
